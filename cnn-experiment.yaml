@@ -1,0 +1,68 @@
+apiVersion: kubeflow.org/v1beta1
+kind: Experiment
+metadata:
+  name: fashion-mnist-cnn
+  namespace: kubeflow
+spec:
+  objective:
+    type: maximize
+    goal: 0.93
+    objectiveMetricName: val_accuracy
+  algorithm:
+    algorithmName: random
+  parallelTrialCount: 1
+  maxTrialCount: 4
+  maxFailedTrialCount: 2
+  metricsCollectorSpec:
+    collector:
+      kind: StdOut
+  parameters:
+    - name: learningRate
+      parameterType: double
+      feasibleSpace:
+        min: "0.0005"
+        max: "0.003"
+    - name: units1
+      parameterType: int
+      feasibleSpace:
+        min: "64"
+        max: "256"
+    - name: dropoutRate
+      parameterType: double
+      feasibleSpace:
+        min: "0.1"
+        max: "0.4"
+  trialTemplate:
+    primaryContainerName: training-container
+    trialParameters:
+      - name: learningRate
+        description: Optimizer learning rate
+        reference: learningRate
+      - name: units1
+        description: Dense layer units
+        reference: units1
+      - name: dropoutRate
+        description: Dropout rate
+        reference: dropoutRate
+    trialSpec:
+      apiVersion: batch/v1
+      kind: Job
+      spec:
+        template:
+          spec:
+            restartPolicy: Never
+            volumes:
+              - name: code-volume
+                configMap:
+                  name: fashion-mnist-cnn-code
+            containers:
+              - name: training-container
+                image: python:3.11-slim
+                volumeMounts:
+                  - name: code-volume
+                    mountPath: /app
+                command:
+                  - "sh"
+                  - "-c"
+                  - |
+                    pip install -q tensorflow scikit-learn && python /app/tp_keras_2.py --lr ${trialParameters.learningRate} --units1 ${trialParameters.units1} --dropout ${trialParameters.dropoutRate} --epochs 5
