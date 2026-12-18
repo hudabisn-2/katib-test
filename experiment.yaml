@@ -1,0 +1,58 @@
+apiVersion: kubeflow.org/v1beta1
+kind: Experiment
+metadata:
+  namespace: kubeflow
+  name: simple-random
+spec:
+  objective:
+    type: maximize
+    objectiveMetricName: result
+  algorithm:
+    algorithmName: random
+  parallelTrialCount: 2
+  maxTrialCount: 6
+  maxFailedTrialCount: 2
+  parameters:
+    - name: a
+      parameterType: int
+      feasibleSpace:
+        min: "10"
+        max: "20"
+    - name: b
+      parameterType: double
+      feasibleSpace:
+        min: "0.1"
+        max: "0.2"
+  trialTemplate:
+    primaryContainerName: training-container
+    trialParameters:
+      - name: a
+        description: first parameter
+        reference: a
+      - name: b
+        description: second parameter
+        reference: b
+    trialSpec:
+      apiVersion: batch/v1
+      kind: Job
+      spec:
+        backoffLimit: 0
+        template:
+          spec:
+            containers:
+              - name: training-container
+                image: python:3.11-slim
+                env:
+                  - name: A
+                    value: "${trialParameters.a}"
+                  - name: B
+                    value: "${trialParameters.b}"
+                command:
+                  - echo
+                  - aW1wb3J0IG9zLHRpbWUKYT1pbnQob3MuZW52aXJvblsiQSJdKQpiPWZsb2F0KG9zLmVudmlyb25bIkIiXSkKdGltZS5zbGVlcCg1KQpwcmludCgicmVzdWx0PSIrc3RyKDQqYS1iKioyKSkK
+                  - "|"
+                  - base64
+                  - "-d"
+                  - "|"
+                  - python
+            restartPolicy: Never
